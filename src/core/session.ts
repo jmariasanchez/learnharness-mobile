@@ -75,6 +75,8 @@ export interface Session {
 	title: string;
 	kind: SessionKind;
 	mechanic: QuizMechanic;
+	/** Provider chosen at creation (sessions keep their explicit choice). */
+	provider?: string;
 	model: string;
 	createdAt: number;
 	updatedAt: number;
@@ -88,7 +90,7 @@ export function newId(prefix = "m"): string {
 	return `${prefix}_${Date.now().toString(36)}${counter.toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function newSession(init: { kind: SessionKind; mechanic: QuizMechanic; model: string; title: string }): Session {
+export function newSession(init: { kind: SessionKind; mechanic: QuizMechanic; model: string; title: string; provider?: string }): Session {
 	const now = Date.now();
 	return { version: 1, id: newId("s"), messages: [], createdAt: now, updatedAt: now, ...init };
 }

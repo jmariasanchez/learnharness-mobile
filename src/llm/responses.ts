@@ -66,6 +66,9 @@ export function buildInput(messages: readonly Message[], model: string): unknown
 				input.push({ type: "function_call_output", call_id: m.toolCallId, output: m.text });
 				return;
 			case "assistant": {
+				// A failed attempt stays on disk for the learner but leaves the model
+				// context (upstream: explicit retry omits the failed tail).
+				if (m.stopReason === "error") return;
 				const sameModel = m.model === model;
 				for (const block of m.content) {
 					if (block.type === "reasoning") {

@@ -1,11 +1,10 @@
 {
   "name": "learnharness-mobile",
-  "version": "1.0.0",
-  "main": "index.ts",
+  "version": "0.1.0",
+  "main": "expo-router/entry",
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "~58.0.26",
-    "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.8",
     "expo-linking": "~58.0.17",
@@ -22,14 +21,20 @@
     "react-native-webview": "14.0.1"
   },
   "devDependencies": {
+    "@types/bun": "^1.4.4",
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
   },
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
-    "web": "expo start --web"
+    "ios": "expo run:ios",
+    "android": "expo run:android",
+    "prompts": "bun scripts/build-prompts.ts",
+    "prompts:check": "bun scripts/build-prompts.ts --check",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "check": "bun run prompts:check && bun run typecheck && bun test"
   },
-  "private": true
+  "private": true,
+  "license": "AGPL-3.0-only"
 }
