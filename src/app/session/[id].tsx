@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useMemo, useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from "react-native";
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { activeProblem, pendingQuestions, phaseOf } from "../../core/session";
 import { useSessionController } from "../../platform/useSession";
@@ -39,6 +39,7 @@ export default function SessionScreen() {
 		const text = draft.trim();
 		if (!text || ctl.running) return;
 		setDraft("");
+		Keyboard.dismiss();
 		if (problem) ctl.submitThinking(text);
 		else ctl.send(text);
 	};
@@ -50,7 +51,7 @@ export default function SessionScreen() {
 				ref={scroll}
 				testID="transcript"
 				contentContainerStyle={styles.transcript}
-				onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
+				onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
 				keyboardShouldPersistTaps="handled"
 			>
 				<Text style={styles.title}>{s.title}</Text>
@@ -97,7 +98,6 @@ export default function SessionScreen() {
 								testID="composer-input"
 								style={styles.input}
 								multiline
-								editable={!ctl.running}
 								placeholder={problem ? "Your thinking: work, ask for a hint, or give an answer" : "Reply"}
 								placeholderTextColor={colors.faint}
 								value={draft}

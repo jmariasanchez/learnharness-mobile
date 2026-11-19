@@ -1,0 +1,68 @@
+# Demo teach flow: goal question -> probe -> probe_done handoff -> plan -> predict -> collapsed check.
+#
+# Each step taps until its visible effect appears. XCTest-synthesized taps
+# are occasionally dropped while freshly loaded WebView content is settling.
+appId: ai.learnharness.mobile
+---
+- launchApp
+- tapOn:
+    id: "kind-teach"
+- tapOn:
+    id: "goal-input"
+- inputText: "The chain rule"
+- hideKeyboard
+- tapOn:
+    id: "start-session"
+
+# ask_user_question (goal): has the "Other" escape hatch
+- extendedWaitUntil:
+    visible:
+      id: "option-other"
+    timeout: 15000
+- runFlow:
+    file: subflows/answer-first-option.yaml
+    env:
+      NEXT_ID: "option-dont-know"
+
+# probe: assessed question with "I don't know"; probe_done -> handoff -> plan
+- runFlow:
+    file: subflows/answer-first-option.yaml
+    env:
+      NEXT_ID: "plan-card"
+- assertVisible:
+    id: "assessment-card"
+- takeScreenshot: e2e/out/01-plan
+
+# learner replies; teacher opens with a predict question
+- runFlow:
+    file: subflows/reply.yaml
+    env:
+      TEXT: "Looks good"
+      NEXT_ID: "question-dock"
+- takeScreenshot: e2e/out/02-predict
+- runFlow:
+    file: subflows/answer-first-option.yaml
+    env:
+      NEXT_ID: "reveal-check"
+
+# check stays collapsed until the learner finishes reading
+- takeScreenshot: e2e/out/03-teach-collapsed
+- repeat:
+    times: 5
+    while:
+      notVisible:
+        id: "option-1"
+    commands:
+      - tapOn:
+          id: "reveal-check"
+          optional: true
+      - extendedWaitUntil:
+          visible:
+            id: "option-1"
+          timeout: 2000
+          optional: true
+- runFlow:
+    file: subflows/answer-first-option.yaml
+    env:
+      NEXT_TEXT: "That's the demo arc.*"
+- takeScreenshot: e2e/out/04-done

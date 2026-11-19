@@ -4,8 +4,8 @@
  * folded into cards instead of shown raw.
  */
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useState } from "react";
-import { derivePlanStatuses, planToMermaid, type PlanTree } from "../core/plan";
+import { memo, useState } from "react";
+import { derivePlanStatuses, nodeStatus, type PlanTree } from "../core/plan";
 import type { QuestionAnswerData } from "../core/questions";
 import { resultsById, taggedNodeIds, type Message, type ToolCallBlock } from "../core/session";
 import { AnsweredCard } from "./QuestionDock";
@@ -14,7 +14,9 @@ import { colors } from "./theme";
 
 const QUESTION = new Set(["quiz", "explain", "probe", "recall", "ask_user_question"]);
 
-export function Transcript({ messages, hideCalls }: { messages: readonly Message[]; hideCalls: ReadonlySet<string> }) {
+export const Transcript = memo(TranscriptImpl);
+
+function TranscriptImpl({ messages, hideCalls }: { messages: readonly Message[]; hideCalls: ReadonlySet<string> }) {
 	const results = resultsById(messages);
 	const items: React.ReactNode[] = [];
 	const concluded = new Map<string, Record<string, unknown>>();
@@ -115,12 +117,53 @@ function AssessmentCard({ call }: { call: ToolCallBlock }) {
 
 function PlanCard({ tree, tagged }: { tree: PlanTree; tagged: string[] }) {
 	const statuses = derivePlanStatuses(tree, tagged);
+	const order = topoOrder(tree);
+	const title = new Map(tree.nodes.map((n) => [n.id, n.title]));
 	return (
 		<View style={styles.card} testID="plan-card">
 			<Text style={styles.cardLabel}>The plan</Text>
-			<RichText text={"```mermaid\n" + planToMermaid(tree, statuses) + "\n```"} />
+			{order.map((id, i) => {
+				const status = nodeStatus(statuses, id);
+				const reqs = tree.edges.filter((e) => e.to === id).map((e) => e.from);
+				const onlyPrev = reqs.length === 1 && reqs[0] === order[i - 1];
+				return (
+					<View key={id} style={styles.planRow} testID={`plan-node-${id}`}>
+						<View style={styles.planRail}>
+							<View style={[styles.planDot, status === "current" && styles.planDotCurrent, status === "visited" && styles.planDotVisited]}>
+								{status === "visited" ? <Text style={styles.planCheck}>✓</Text> : null}
+							</View>
+							{i < order.length - 1 ? <View style={styles.planLine} /> : null}
+						</View>
+						<View style={styles.planBody}>
+							<Text style={[styles.planTitle, status === "current" && { color: colors.accent, fontWeight: "600" }, status === "visited" && { color: colors.muted }]}>
+								{title.get(id)}
+							</Text>
+							{reqs.length && !onlyPrev ? <Text style={styles.planReq}>after {reqs.map((r) => title.get(r)).join(", ")}</Text> : null}
+						</View>
+					</View>
+				);
+			})}
 		</View>
 	);
+}
+
+/** Kahn order, ties broken by declaration order, so the list reads as a path. */
+function topoOrder(tree: PlanTree): string[] {
+	const indeg = new Map(tree.nodes.map((n) => [n.id, 0]));
+	for (const e of tree.edges) indeg.set(e.to, (indeg.get(e.to) ?? 0) + 1);
+	const out: string[] = [];
+	const ready = tree.nodes.filter((n) => indeg.get(n.id) === 0).map((n) => n.id);
+	while (ready.length) {
+		const id = ready.shift()!;
+		out.push(id);
+		for (const e of tree.edges) {
+			if (e.from !== id) continue;
+			const d = (indeg.get(e.to) ?? 0) - 1;
+			indeg.set(e.to, d);
+			if (d === 0) ready.push(e.to);
+		}
+	}
+	return out.length === tree.nodes.length ? out : tree.nodes.map((n) => n.id);
 }
 
 function ProblemCard({ call, concluded }: { call: ToolCallBlock; concluded: Record<string, unknown> | null }) {
@@ -169,4 +212,14 @@ const styles = StyleSheet.create({
 	outcome: { fontSize: 12, fontWeight: "600", color: colors.muted },
 	solution: { borderTopWidth: 1, borderColor: colors.line, paddingTop: 8, gap: 6 },
 	solutionToggle: { fontSize: 13, color: colors.accent, fontWeight: "600" },
+	planRow: { flexDirection: "row", gap: 10 },
+	planRail: { width: 18, alignItems: "center" },
+	planDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: colors.faint, backgroundColor: colors.card, marginTop: 3, alignItems: "center", justifyContent: "center" },
+	planDotCurrent: { borderColor: colors.accent, backgroundColor: colors.accent },
+	planDotVisited: { borderColor: colors.good, backgroundColor: colors.good },
+	planCheck: { color: "#fff", fontSize: 9, fontWeight: "800", lineHeight: 11 },
+	planLine: { flex: 1, width: 2, backgroundColor: colors.line, marginVertical: 2, minHeight: 10 },
+	planBody: { flex: 1, paddingBottom: 12 },
+	planTitle: { fontSize: 16, color: colors.ink, lineHeight: 22 },
+	planReq: { fontSize: 12, color: colors.faint, marginTop: 1 },
 });

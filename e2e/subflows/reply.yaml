@@ -1,0 +1,42 @@
+# Type TEXT into the composer and send, retrying until NEXT_ID shows.
+appId: ai.learnharness.mobile
+---
+- extendedWaitUntil:
+    visible:
+      id: "send"
+    timeout: 15000
+- repeat:
+    times: 5
+    while:
+      notVisible:
+        id: "composer-input"
+        focused: true
+    commands:
+      - tapOn:
+          id: "composer-input"
+      - extendedWaitUntil:
+          visible:
+            id: "composer-input"
+            focused: true
+          timeout: 1500
+          optional: true
+- inputText: ${TEXT}
+- extendedWaitUntil:
+    visible:
+      id: "send"
+      enabled: true
+    timeout: 5000
+- repeat:
+    times: 5
+    while:
+      notVisible:
+        id: ${NEXT_ID}
+    commands:
+      - tapOn:
+          id: "send"
+          optional: true
+      - extendedWaitUntil:
+          visible:
+            id: ${NEXT_ID}
+          timeout: 8000
+          optional: true

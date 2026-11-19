@@ -1,0 +1,64 @@
+# Demo practice flow: problem -> thinking -> conclude -> next -> dismiss.
+appId: ai.learnharness.mobile
+---
+- launchApp
+- tapOn:
+    id: "kind-practice"
+- tapOn:
+    id: "goal-input"
+- inputText: "Chain rule drills"
+- hideKeyboard
+- tapOn:
+    id: "start-session"
+- extendedWaitUntil:
+    visible:
+      id: "dismiss-problem"
+    timeout: 15000
+- assertVisible:
+    id: "problem-card"
+- repeat:   # a tap can land while the transcript is still re-laying out; retry until focused
+    times: 4
+    while:
+      notVisible:
+        id: "composer-input"
+        focused: true
+    commands:
+      - tapOn:
+          id: "composer-input"
+      - extendedWaitUntil:
+          visible:
+            id: "composer-input"
+            focused: true
+          timeout: 1500
+          optional: true
+- inputText: "5(3x+1)^4 times 3"
+- extendedWaitUntil:
+    visible:
+      id: "send"
+      enabled: true
+    timeout: 5000
+- tapOn:
+    id: "send"
+- extendedWaitUntil:
+    visible:
+      id: "next-problem"
+    timeout: 15000
+- assertVisible: "Hide solution"
+- takeScreenshot: e2e/out/10-practice-concluded
+# let the composer finish moving (keyboard + layout) before tapping
+- extendedWaitUntil:
+    visible: "__settle__"
+    timeout: 3000
+    optional: true
+- tapOn:
+    id: "next-problem"
+- extendedWaitUntil:
+    visible:
+      id: "dismiss-problem"
+    timeout: 15000
+- tapOn:
+    id: "dismiss-problem"
+- extendedWaitUntil:
+    visible: "dismissed"
+    timeout: 15000
+- takeScreenshot: e2e/out/11-practice-dismissed

@@ -7,7 +7,7 @@
 
 const CDN = "https://cdn.jsdelivr.net/npm";
 export const RENDERER_LIBS = {
-	markdownIt: `${CDN}/markdown-it@15.0.3/dist/markdown-it.min.js`,
+	markdownIt: `${CDN}/markdown-it@15.0.3/dist/browser/markdown-it.umd.min.js`,
 	katexJs: `${CDN}/katex@0.19.1/dist/katex.min.js`,
 	katexCss: `${CDN}/katex@0.19.1/dist/katex.min.css`,
 	mermaid: `${CDN}/mermaid@12.3.0/dist/mermaid.min.js`,
@@ -62,6 +62,11 @@ hr{border:0;border-top:1px solid ${theme.muted}33;margin:1em 0}
 .mermaid svg{max-width:100%;height:auto}
 .mermaid-error{font-family:ui-monospace,Menlo,monospace;font-size:.8em;white-space:pre-wrap;color:${theme.muted}}
 </style>
+<script>
+// Display-only surface: never let library code (mermaid measures text in
+// temporary nodes) take first responder from the native composer.
+HTMLElement.prototype.focus=function(){};SVGElement.prototype.focus=function(){};
+</script>
 <script src="${RENDERER_LIBS.markdownIt}"></script>
 ${needsMath ? `<script src="${RENDERER_LIBS.katexJs}"></script>` : ""}
 </head><body><div id="root"></div>
@@ -69,8 +74,19 @@ ${needsMath ? `<script src="${RENDERER_LIBS.katexJs}"></script>` : ""}
 (function(){
 var DATA=${payload};
 function post(o){try{window.ReactNativeWebView.postMessage(JSON.stringify(o))}catch(e){}}
+window.onerror=function(m){post({type:"log",message:String(m)})};
 function esc(s){return s.replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function report(){var h=Math.ceil(document.getElementById("root").getBoundingClientRect().height);post({type:"height",height:h})}
+// WebKit sizes mermaid's width=100% + inline max-width SVG unreliably; pin both
+// dimensions from the viewBox so the reported height is exact.
+function fitSvg(el){
+  var svg=el.querySelector("svg");if(!svg)return;
+  var vb=(svg.getAttribute("viewBox")||"").split(/[\s,]+/).map(Number);
+  if(vb.length!==4||!vb[2]||!vb[3])return;
+  var w=Math.min(vb[2],el.clientWidth||vb[2]);
+  svg.removeAttribute("style");svg.removeAttribute("width");svg.removeAttribute("height");
+  svg.style.width=w+"px";svg.style.height=(w*vb[3]/vb[2])+"px";svg.style.display="block";svg.style.margin="0 auto";
+}
 var math=[];
 function protectMath(src){
   // Leave code untouched: split on fenced blocks and inline code.
@@ -94,7 +110,7 @@ function renderMath(html){
 }
 function render(){
   var root=document.getElementById("root");
-  if(!window.markdownit){root.textContent=DATA.md;report();return}
+  if(!window.markdownit){root.style.whiteSpace="pre-wrap";root.textContent=DATA.md;report();return}
   var md=window.markdownit({html:false,linkify:true,breaks:false,typographer:false});
   var fence=md.renderer.rules.fence;
   md.renderer.rules.fence=function(tokens,idx,opts,env,self){
@@ -123,7 +139,7 @@ function render(){
       var n=0;
       Array.prototype.forEach.call(diagrams,function(el){
         var src=el.getAttribute("data-src");var id="mmd"+(n++);
-        mermaid.render(id,src).then(function(r){el.className="mermaid";el.innerHTML=r.svg;report()})
+        mermaid.render(id,src).then(function(r){el.className="mermaid";el.innerHTML=r.svg;fitSvg(el);report()})
           .catch(function(){el.className="mermaid-error";el.textContent=src;report()});
       });
     };
